@@ -1,0 +1,10 @@
+shard_count,endpoint,requests_per_sec,latency_avg_ms,latency_p99_ms
+3,/customers/7,3578.6,5.09,10
+3,/customers,198.67,100.01,159
+3,/products,1575.2,12.2,21
+2,/customers/7,2900.54,6.4,19
+2,/customers,197.4,100.59,158
+2,/products,1458.8,13.21,24
+1,/customers/7,3481.74,5.24,11
+1,/customers,203.14,97.77,155
+1,/products,1484.27,12.98,24

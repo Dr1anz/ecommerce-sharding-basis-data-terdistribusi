@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributed E-Commerce — Sharding PostgreSQL</title>
+<style>
+  :root{--bg:#f4f1e8;--card:#fffdf7;--card2:#f7f3e7;--line:#ddd3ba;--text:#20312a;--muted:#6b7a6e;--accent:#e76f51;--green:#2a9d8f;--red:#d64545;--amber:#e9a03b;--dark:#173f35}
+  *{box-sizing:border-box} body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1000px 500px at 15% -5%,#e7f0e4,transparent),radial-gradient(900px 500px at 95% 0,#fbe9dd,transparent),var(--bg);color:var(--text)}
+  header{margin:22px 28px 4px;background:linear-gradient(120deg,#123c31,#1d5c4a 60%,#2a7a63);color:#f7f3e7;border-radius:22px;padding:26px 30px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 10px 28px rgba(23,63,53,.22)}
+  h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px} .sub{color:#cfe0d6;margin-top:5px;font-size:14px;font-family:Segoe UI,system-ui,sans-serif}
+  .badge{background:var(--accent);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;height:fit-content;font-family:Segoe UI,system-ui,sans-serif;font-weight:700}
+  main{padding:16px 28px 32px;display:grid;grid-template-columns:repeat(12,1fr);gap:16px;font-family:Segoe UI,system-ui,sans-serif}
+  .card{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--green);border-radius:18px;padding:17px;box-shadow:0 4px 14px rgba(60,50,20,.06)}
+  .span12{grid-column:span 12}.span8{grid-column:span 8}.span6{grid-column:span 6}.span4{grid-column:span 4}
+  @media(max-width:900px){.span8,.span6,.span4{grid-column:span 12}}
+  h2{margin:0 0 12px;font-size:16px;font-weight:750;letter-spacing:-.2px;font-family:'Segoe UI',system-ui,sans-serif;color:var(--dark)} .tag{font-size:11px;color:#fff;background:var(--green);border-radius:999px;padding:3px 9px;margin-left:8px;vertical-align:2px;font-family:Segoe UI,sans-serif}
+  .shards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .shard{background:var(--card2);border:1px dashed #b9c9b4;border-radius:14px;padding:14px}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--green);margin-right:8px}
+  .dot.down{background:var(--red)} .muted{color:var(--muted);font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .kpi{background:linear-gradient(150deg,#173f35,#24584a);color:#f7f3e7;border-radius:14px;padding:15px}
+  .kpi .muted{color:#bcd2c4}.kpi b{font-size:24px;font-weight:800;letter-spacing:-.4px;display:block;margin-top:4px;font-family:'Segoe UI',system-ui,sans-serif}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--dark);font-weight:700;background:var(--card2)}
+  input,select{background:#fff;color:var(--text);border:1px solid #c9bfa5;border-radius:10px;padding:9px 11px;width:100%}
+  button{transition:.15s} button:hover{filter:brightness(1.07);transform:translateY(-1px)} button{background:linear-gradient(120deg,#e76f51,#ef8354);box-shadow:0 6px 16px rgba(231,111,81,.35);color:#fff;border:0;border-radius:999px;padding:10px 20px;font-weight:700;cursor:pointer}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:110px}
+  .bar{height:12px;background:#e9e2cf;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#2a9d8f,#e9c46a)}
+  .rev{display:grid;grid-template-columns:130px 1fr 150px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+  pre{background:#20312a;color:#e8f2e9;border-radius:12px;padding:12px;overflow:auto;font-size:12px;max-height:260px;white-space:pre-wrap}
+  .ok{color:var(--green)}.err{color:var(--red)}.warn{color:var(--amber)}
+  .steps{margin:10px 0;padding:0;list-style:none}.steps li{padding:8px 10px;border-left:4px solid var(--line);margin:6px 0;background:var(--card2);border-radius:0 10px 10px 0;font-size:13px}
+  .steps li.done{border-color:var(--green)}.steps li.fail{border-color:var(--red)}.steps li.comp{border-color:var(--amber)}
+  footer{margin:0 28px 26px;background:var(--dark);color:#cfe0d6;border-radius:16px;padding:16px 20px;font-size:13px;font-family:Segoe UI,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>E-Commerce Terdistribusi</h1>
+    <div class="sub">Sharding PostgreSQL dengan Docker Compose &middot; scatter-gather &middot; agregasi lintas shard &middot; transaksi Saga</div>
+    <div class="sub">ADRIANA SYAHBAN &middot; NIM 2330511027 &middot; TI-7A &middot; Basis Data Terdistribusi</div>
+  </div>
+  <div class="badge" id="mode">memuat&hellip;</div>
+</header>
+<main>
+  <section class="card span12">
+    <h2>Status Shard <span class="tag">GET /health</span></h2>
+    <div class="shards" id="shards"></div>
+  </section>
+
+  <section class="card span12">
+    <div class="kpis">
+      <div class="kpi"><span class="muted">Pelanggan (ter-shard)</span><b>3.000</b></div>
+      <div class="kpi"><span class="muted">Produk (replika penuh)</span><b id="kpiProducts">200</b></div>
+      <div class="kpi"><span class="muted">Order (ter-shard)</span><b id="kpiOrders">&ndash;</b></div>
+      <div class="kpi"><span class="muted">Total pendapatan</span><b id="kpiRevenue">&ndash;</b></div>
+    </div>
+  </section>
+
+  <section class="card span6">
+    <h2>Pendapatan per Wilayah <span class="tag">agregasi lintas shard</span></h2>
+    <div id="revenue" class="muted">memuat&hellip;</div>
+  </section>
+
+  <section class="card span6">
+    <h2>Cari Pelanggan <span class="tag">query satu shard</span></h2>
+    <div class="row">
+      <div><label class="muted">ID pelanggan</label><input id="custId" type="number" value="7" min="1"></div>
+      <button onclick="findCustomer()">Cari</button>
+    </div>
+    <pre id="custOut">Routing dihitung dari kunci shard: id mod jumlah shard.</pre>
+  </section>
+
+  <section class="card span8">
+    <h2>Pelanggan dari Semua Shard <span class="tag">scatter-gather</span></h2>
+    <div style="overflow:auto;max-height:330px"><table>
+      <thead><tr><th>ID</th><th>Nama</th><th>Email</th><th>Wilayah</th></tr></thead>
+      <tbody id="customers"><tr><td colspan="4" class="muted">memuat&hellip;</td></tr></tbody>
+    </table></div>
+    <div class="muted" id="custMeta"></div>
+  </section>
+
+  <section class="card span4">
+    <h2>Katalog Produk <span class="tag">replika</span></h2>
+    <div style="overflow:auto;max-height:330px"><table>
+      <thead><tr><th>ID</th><th>Produk</th><th>Harga</th></tr></thead>
+      <tbody id="products"><tr><td colspan="3" class="muted">memuat&hellip;</td></tr></tbody>
+    </table></div>
+    <div class="muted" id="prodMeta"></div>
+  </section>
+
+  <section class="card span12">
+    <h2>Checkout Lintas Shard <span class="tag">Saga + kompensasi</span></h2>
+    <div class="row">
+      <div><label class="muted">ID pelanggan</label><input id="coCust" type="number" value="7" min="1"></div>
+      <div><label class="muted">ID produk</label><input id="coProd" type="number" value="11" min="1"></div>
+      <div><label class="muted">Qty</label><input id="coQty" type="number" value="1" min="1"></div>
+      <div><label class="muted">Simulasi kegagalan</label>
+        <select id="coFail"><option value="">tidak ada</option><option value="payment">pembayaran gagal</option><option value="stock">reservasi stok gagal</option></select></div>
+      <button onclick="checkout()">Checkout</button>
+    </div>
+    <ul class="steps" id="sagaSteps"></ul>
+    <pre id="coOut">Contoh bawaan: pelanggan 7 dan stok produk 11 berada di shard berbeda pada konfigurasi 3 shard, jadi checkout ini benar-benar transaksi lintas shard.</pre>
+  </section>
+</main>
+<footer>Fragmentasi: customers/orders/order_items/payments di-shard dengan kunci customer_id, inventory dengan product_id, products direplikasi penuh ke semua shard. Benchmark autocannon dan uji kegagalan node ada di README dan laporan.</footer>
+<script>
+const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
+async function getJSON(url){ const r = await fetch(url); return {status:r.status, body:await r.json()}; }
+
+async function loadHealth(){
+  const {body} = await getJSON('/health');
+  document.getElementById('mode').textContent = body.shard_count + ' shard · status ' + body.status;
+  document.getElementById('shards').innerHTML = body.shards.map(s =>
+    `<div class="shard"><span class="dot ${s.status==='up'?'':'down'}"></span><b>${s.shard}</b>
+     <div class="muted">PostgreSQL 16 · ${s.status}${s.error ? ' · '+s.error : ''}</div></div>`).join('');
+}
+async function loadRevenue(){
+  const {body} = await getJSON('/reports/revenue-by-region');
+  const max = Math.max(...body.data.map(d=>d.revenue),1);
+  document.getElementById('revenue').innerHTML = body.data.map(d =>
+    `<div class="rev"><span>${d.region}</span><div class="bar"><i style="width:${d.revenue/max*100}%"></i></div>
+     <span>${rp(d.revenue)} · ${d.order_count} order</span></div>`).join('') +
+    (body.partial ? `<div class="warn">Hasil parsial, shard gagal: ${body.shards_failed.join(', ')}</div>` : '');
+  document.getElementById('kpiOrders').textContent = body.data.reduce((a,d)=>a+d.order_count,0).toLocaleString('id-ID');
+  document.getElementById('kpiRevenue').textContent = rp(body.data.reduce((a,d)=>a+d.revenue,0));
+}
+async function loadCustomers(){
+  const {body} = await getJSON('/customers?limit=20');
+  document.getElementById('customers').innerHTML = body.data.map(c =>
+    `<tr><td>${c.id}</td><td>${c.name}</td><td>${c.email}</td><td>${c.region}</td></tr>`).join('');
+  document.getElementById('custMeta').textContent =
+    `Menampilkan ${body.total_returned} baris pertama · shard ditanya: ${body.shards_queried}` +
+    (body.partial ? ` · PARSIAL, shard gagal: ${body.shards_failed.join(', ')}` : ' · lengkap dari semua shard');
+}
+async function loadProducts(){
+  const {body} = await getJSON('/products');
+  document.getElementById('products').innerHTML = body.data.slice(0,20).map(p =>
+    `<tr><td>${p.id}</td><td>${p.name} <span class="muted">(${p.category})</span></td><td>${rp(p.price)}</td></tr>`).join('');
+  document.getElementById('kpiProducts').textContent = body.data.length;
+  document.getElementById('prodMeta').textContent =
+    `${body.data.length} produk dibaca dari replika ${body.source_shard}; tetap tersedia bila satu shard mati.`;
+}
+async function findCustomer(){
+  const id = document.getElementById('custId').value;
+  const {status, body} = await getJSON('/customers/' + id);
+  document.getElementById('custOut').textContent =
+    'HTTP ' + status + '\n' + JSON.stringify(body, null, 2);
+}
+async function checkout(){
+  const fail = document.getElementById('coFail').value;
+  const headers = {'Content-Type':'application/json'};
+  if (fail) headers['X-Simulate-Failure'] = fail;
+  const r = await fetch('/checkout', {method:'POST', headers, body: JSON.stringify({
+    customer_id:Number(document.getElementById('coCust').value),
+    product_id:Number(document.getElementById('coProd').value),
+    qty:Number(document.getElementById('coQty').value)})});
+  const body = await r.json();
+  const cls = s => s==='COMPLETED' ? 'done' : s==='FAILED' ? 'fail' : 'comp';
+  document.getElementById('sagaSteps').innerHTML = (body.saga||[]).map(s =>
+    `<li class="${cls(s.status)}"><b>${s.step}</b> — ${s.status}${s.detail ? ' · '+s.detail : ''}</li>`).join('');
+  document.getElementById('coOut').textContent = 'HTTP ' + r.status + '\n' + JSON.stringify(body, null, 2);
+  loadHealth(); loadRevenue();
+}
+loadHealth(); loadRevenue(); loadCustomers(); loadProducts();
+setInterval(loadHealth, 5000);
+</script>
+</body>
+</html>
