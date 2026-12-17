@@ -4,7 +4,6 @@ Aplikasi web e-commerce berbasis database terdistribusi: **Node.js (Express)** s
 
 ![Dashboard web](docs/dashboard.png)
 
-| | |
 |---|---|
 | Nama | ADRIANA SYAHBAN |
 | NIM | 2330511027 |
