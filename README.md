@@ -4,6 +4,7 @@ Aplikasi web e-commerce berbasis database terdistribusi: **Node.js (Express)** s
 
 ![Dashboard web](docs/dashboard.png)
 
+| | |
 |---|---|
 | Nama | ADRIANA SYAHBAN |
 | NIM | 2330511027 |
@@ -278,3 +279,7 @@ npm test
 - **Hash/modulo, bukan range**: id berurutan membuat `id mod n` membagi data persis merata (3000 customer → 1000/1000/1000 pada 3 shard) dan routing cukup dihitung, tanpa tabel direktori. Kelemahannya: menambah shard mengubah pemetaan hampir semua kunci (perlu rebalancing) — diterima untuk skala tugas ini dan dibahas di laporan.
 - **Aplikasi sebagai router**: tidak ada middleware sharding khusus; logika routing eksplisit di aplikasi sehingga mudah dijelaskan dan diuji.
 - **Partial result, bukan gagal total**: scatter-gather dan agregasi mengembalikan data shard yang sehat dengan penanda `partial`, memilih ketersediaan (AP) untuk baca daftar/laporan, sedangkan checkout memilih konsistensi (gagal bersih + kompensasi). Analisis CAP/PACELC per fitur ada di laporan.
+
+## Deklarasi bantuan AI
+
+AI digunakan sebagai alat bantu dalam pengembangan kode, pemeriksaan eksperimen, dan penyusunan dokumentasi. Hasil numerik benchmark diperoleh dari eksekusi di perangkat mahasiswa, dan mahasiswa bertanggung jawab memahami kode serta hasilnya.
