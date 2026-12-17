@@ -280,6 +280,4 @@ npm test
 - **Aplikasi sebagai router**: tidak ada middleware sharding khusus; logika routing eksplisit di aplikasi sehingga mudah dijelaskan dan diuji.
 - **Partial result, bukan gagal total**: scatter-gather dan agregasi mengembalikan data shard yang sehat dengan penanda `partial`, memilih ketersediaan (AP) untuk baca daftar/laporan, sedangkan checkout memilih konsistensi (gagal bersih + kompensasi). Analisis CAP/PACELC per fitur ada di laporan.
 
-## Deklarasi bantuan AI
-
 AI digunakan sebagai alat bantu dalam pengembangan kode, pemeriksaan eksperimen, dan penyusunan dokumentasi. Hasil numerik benchmark diperoleh dari eksekusi di perangkat mahasiswa, dan mahasiswa bertanggung jawab memahami kode serta hasilnya.
